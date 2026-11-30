@@ -11,7 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { DEFAULT_PROJECT_ID } from "@/core/projects/project";
 import { ProjectNotFoundError } from "@/core/shared/errors";
-import type { AgentDescriptor, AgentListing, AgentSystemInfo } from "@/core/systems/agent-system";
+import { type AgentDescriptor, type AgentListing, type AgentSystemInfo } from "@/core/systems/agent-system";
 import type { AgentSystem } from "@/core/systems/agent-system.port";
 import { projectAgentHref } from "@/lib/project-links";
 import { projectRepository, projectSystems } from "@/server/container";
@@ -60,8 +60,8 @@ export default async function ProjectPage({ params }: Props) {
       const node = `${systemId}:${descriptor.id}`;
       graphAgents.push({
         id: node,
-        name: descriptor.name,
-        capabilityCount: descriptor.capabilities.length,
+        descriptor,
+        systemLabel: loaded.info.label,
         href: projectAgentHref(project.id, systemId, descriptor.id),
       });
       for (const link of descriptor.subAgents) {

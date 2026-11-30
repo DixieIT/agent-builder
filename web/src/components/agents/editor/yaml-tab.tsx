@@ -1,16 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import dynamic from "next/dynamic";
-import { useTheme } from "next-themes";
+// See code-viewer.tsx: imported directly, the editor is SSR-safe.
+import { Editor as Monaco } from "@monaco-editor/react";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
+import { defineBubbleThemes, useBubbleTheme } from "@/components/code-viewer";
 import { Skeleton } from "@/components/ui/skeleton";
 import { agentSpecSchema, type AgentSpec } from "@/core/agents/agent-spec";
 
-const Monaco = dynamic(() => import("@monaco-editor/react").then((m) => m.Editor), {
-  ssr: false,
-  loading: () => <Skeleton className="h-[60vh] w-full rounded-2xl" />,
-});
 
 export function specToYaml(spec: AgentSpec): string {
   return stringifyYaml(spec, { lineWidth: 0, blockQuote: "literal" });
@@ -18,7 +15,7 @@ export function specToYaml(spec: AgentSpec): string {
 
 /** Two-way YAML view: valid edits update the form immediately; invalid ones show the reason and wait. */
 export function YamlTab({ spec, onChange }: { spec: AgentSpec; onChange: (spec: AgentSpec) => void }) {
-  const { resolvedTheme } = useTheme();
+  const theme = useBubbleTheme();
   const [text, setText] = useState(() => specToYaml(spec));
   const [error, setError] = useState<string>();
   const lastEmitted = useRef<string>(JSON.stringify(spec));
@@ -58,7 +55,9 @@ export function YamlTab({ spec, onChange }: { spec: AgentSpec; onChange: (spec: 
         <Monaco
           height="60vh"
           language="yaml"
-          theme={resolvedTheme === "light" ? "light" : "vs-dark"}
+          theme={theme}
+          beforeMount={defineBubbleThemes}
+          loading={<Skeleton className="size-full rounded-none" />}
           value={text}
           onChange={handle}
           options={{ minimap: { enabled: false }, fontSize: 13, tabSize: 2, scrollBeyondLastLine: false, wordWrap: "on" }}

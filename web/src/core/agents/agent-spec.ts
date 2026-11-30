@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { xCesSchema } from "./x-ces";
 
 /**
  * Canonical AgentSpec. Goose is the runtime, so the spec holds exactly what a Goose recipe can run:
@@ -119,6 +120,8 @@ export const gooseAgentSpecSchema = z.strictObject({
   retry: retrySchema.optional(),
   sub_recipes: z.array(subRecipeSchema).optional(),
   activities: z.array(z.string()).optional(),
+  /** Builder-only: what a CX Agent Studio import carries that Goose can't run (see x-ces.ts). */
+  "x-ces": xCesSchema.optional(),
 });
 
 /** lele sub-agent grant: a tool, tool group, plugin, extension or skill name. */

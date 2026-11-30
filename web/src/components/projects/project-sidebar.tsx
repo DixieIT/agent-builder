@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { AlertTriangle, Plus } from "lucide-react";
+import { AlertTriangle, FileUp, Plus } from "lucide-react";
 import { IconButton } from "@/components/agents/editor/fields";
 import { CreateProjectDialog } from "@/components/projects/create-project-dialog";
+import { ImportProjectDialog } from "@/components/projects/import-project-dialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
@@ -16,6 +17,7 @@ export function ProjectSidebar({ projects, problem }: { projects: SidebarProject
   const pathname = usePathname();
   const active = pathname.split("/")[2]; // "/projects/<id>/..."
   const [creating, setCreating] = useState(false);
+  const [importing, setImporting] = useState(false);
 
   return (
     <aside
@@ -24,9 +26,14 @@ export function ProjectSidebar({ projects, problem }: { projects: SidebarProject
     >
       <div className="flex items-center justify-center gap-2 pb-1 md:justify-between md:px-1">
         <span className="hidden text-xs font-medium tracking-wide text-muted-foreground uppercase md:block">Projects</span>
-        <IconButton label="New project" onClick={() => setCreating(true)}>
-          <Plus />
-        </IconButton>
+        <span className="flex items-center">
+          <IconButton label="Import project" onClick={() => setImporting(true)}>
+            <FileUp />
+          </IconButton>
+          <IconButton label="New project" onClick={() => setCreating(true)}>
+            <Plus />
+          </IconButton>
+        </span>
       </div>
 
       <nav aria-label="Project list" className="flex flex-col gap-0.5">
@@ -79,6 +86,7 @@ export function ProjectSidebar({ projects, problem }: { projects: SidebarProject
       ) : null}
 
       <CreateProjectDialog open={creating} onOpenChange={setCreating} />
+      <ImportProjectDialog open={importing} onOpenChange={setImporting} />
     </aside>
   );
 }

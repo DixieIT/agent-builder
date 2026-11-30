@@ -355,6 +355,13 @@ export const agentDescriptorDto = z
     instructions: z.string().optional(),
     capabilities: z.array(capabilityViewDto),
     subAgents: z.array(subAgentLinkDto),
+    voice: z.array(z.object({ label: z.string(), value: z.string() })).meta({ description: "Voice channel settings; empty when text-only." }),
+    guardrails: z
+      .array(z.object({ name: z.string(), description: z.string().optional(), definition: z.string().optional() }))
+      .meta({ description: "Policies checked on the conversation, with their native definition." }),
+    callbacks: z
+      .array(z.object({ hook: z.string(), description: z.string().optional(), code: z.string().optional() }))
+      .meta({ description: "Code run around the agent's turns, with its source." }),
     facts: z.array(z.object({ label: z.string(), value: z.string() })),
     native: z
       .object({ format: z.string(), text: z.string() })

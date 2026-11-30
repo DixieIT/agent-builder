@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { SystemSource } from "@/core/projects/project";
 
-const KINDS = ["lele", "fs", "sqlite", "litellm"] as const;
+const KINDS = ["lele", "fs", "sqlite", "litellm", "ces", "deepgen"] as const;
 type Kind = (typeof KINDS)[number];
 
 /** One attached system: the saved source, plus what the container resolved it to. */

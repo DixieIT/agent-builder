@@ -5,13 +5,14 @@ import { AgentInspector } from "@/components/systems/agent-inspector";
 import { AgentSystemNotFoundError } from "@/core/shared/errors";
 import { agentSystem } from "@/server/container";
 
-type Props = { params: Promise<{ system: string; agent: string }> };
+type Props = { params: Promise<{ system: string; agent: string }>; searchParams: Promise<{ tab?: string | string[] }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: (await params).agent };
 }
 
-export default async function AgentPage({ params }: Props) {
+export default async function AgentPage({ params, searchParams }: Props) {
+  const { tab } = await searchParams;
   const { system: systemId, agent: agentId } = await params;
   await connection(); // always read the live stores
   const system = await agentSystem(systemId).catch((error: unknown) => {
@@ -26,6 +27,7 @@ export default async function AgentPage({ params }: Props) {
       agentId={agentId}
       backHref={base}
       hrefFor={(id) => `${base}/${encodeURIComponent(id)}`}
+      tab={typeof tab === "string" ? tab : undefined}
     />
   );
 }
