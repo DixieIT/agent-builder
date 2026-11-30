@@ -1,11 +1,14 @@
 "use server";
 
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { DEFAULT_PROJECT_ID, projectIdSchema, projectInputSchema } from "@/core/projects/project";
 import { DomainError } from "@/core/shared/errors";
 import type { ImportReport } from "@/core/library/import-service";
-import { bundleCodec, projectImportService, projectRepository } from "@/server/container";
+import { bundleCodec, projectExportReader, projectImportService, projectRepository } from "@/server/container";
 import { uploadedFolderSchema, withUploadedFolder } from "@/server/uploaded-folder";
 
 type Failure = { ok: false; message: string };
@@ -73,6 +76,30 @@ export async function importIntoProjectAction(
     return report;
   } catch (error) {
     return { ok: false, message: messageOf(error) };
+  }
+}
+
+/**
+ * Creates a project from another platform's export (form fields `kind`, e.g. "ces", and `file`, the uploaded
+ * archive) and imports its agents and tools into it. The report lists what couldn't be carried over.
+ */
+export async function importProjectAction(form: FormData): Promise<{ projectId: string; report: ImportReport } | Failure> {
+  const kind = String(form.get("kind") ?? "");
+  const file = form.get("file");
+  if (!(file instanceof File) || file.size === 0) return { ok: false, message: "Choose the exported file." };
+  const tmp = await mkdtemp(path.join(os.tmpdir(), "uab-project-"));
+  try {
+    const archive = path.join(tmp, path.basename(file.name) || "export.zip");
+    await writeFile(archive, Buffer.from(await file.arrayBuffer()));
+    const { project, content } = await (await projectExportReader(kind)).read(archive);
+    const projectId = (await (await projectRepository()).create(projectInputSchema.parse(project))).id;
+    const report = await (await projectImportService(projectId)).import(content);
+    revalidateApp();
+    return { projectId, report };
+  } catch (error) {
+    return { ok: false, message: messageOf(error) };
+  } finally {
+    await rm(tmp, { recursive: true, force: true });
   }
 }
 

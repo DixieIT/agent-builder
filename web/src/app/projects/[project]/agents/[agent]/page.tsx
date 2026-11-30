@@ -9,7 +9,7 @@ import { projectSystems } from "@/server/container";
 type Props = {
   params: Promise<{ project: string; agent: string }>;
   /** `?system=<id>` inspects an agent of an attached system; without it, the project's own agents. */
-  searchParams: Promise<{ system?: string | string[] }>;
+  searchParams: Promise<{ system?: string | string[]; tab?: string | string[] }>;
 };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function ProjectAgentPage({ params, searchParams }: Props) {
   const { project: projectId, agent: agentId } = await params;
-  const { system: query } = await searchParams;
+  const { system: query, tab } = await searchParams;
   await connection(); // always read the live stores
   const systemId = typeof query === "string" ? query : OWN_SYSTEM_ID;
   const systems = await projectSystems(projectId).catch((error: unknown) => {
@@ -34,6 +34,7 @@ export default async function ProjectAgentPage({ params, searchParams }: Props) 
       agentId={agentId}
       backHref={`/projects/${encodeURIComponent(projectId)}`}
       hrefFor={(id) => projectAgentHref(projectId, systemId, id)}
+      tab={typeof tab === "string" ? tab : undefined}
     />
   );
 }

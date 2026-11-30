@@ -48,6 +48,8 @@ export function agentSystemContract(
             expect(agent.name).toBe(listing.name);
             expect(agent.capabilities.length).toBe(listing.capabilityCount);
             expect(agent.subAgents.length).toBe(listing.subAgentCount);
+            // Every agent fills the same sections (empty when the system has no such thing).
+            for (const section of [agent.voice, agent.guardrails, agent.callbacks]) expect(Array.isArray(section)).toBe(true);
           }
         } finally {
           await cleanup?.();

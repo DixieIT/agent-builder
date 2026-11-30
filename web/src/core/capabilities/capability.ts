@@ -14,11 +14,22 @@ export interface Capability {
   runtime: Runtime | (string & {});
   description: string;
   tools: CapabilityTool[];
+  /**
+   * What the capability itself tells an agent that holds it, beside its tools (deepgen: its manifest's
+   * guidance). Absent when the system keeps none.
+   */
+  guidance?: string;
+  /** Knowledge it brings, by id: a SKILL.md each (deepgen: `skills/<id>/SKILL.md`). */
+  skills?: { id: string; text: string }[];
+  /** Other model-facing texts it brings, by name (deepgen: the manifest's `texts`, e.g. execute_python). */
+  texts?: { name: string; text: string }[];
 }
 
 export interface CapabilityTool {
   name: string;
   description?: string;
+  /** Source code, when the system keeps it with the tool (e.g. CES Python function tools). */
+  code?: string;
   /** JSON Schema of the arguments, as the model receives it. */
   inputSchema?: JsonSchemaObject;
   /** Not in the agent's tool list until loaded on demand (lele: `load_skill <group>`). */

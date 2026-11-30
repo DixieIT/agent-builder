@@ -1,6 +1,7 @@
 import { parseAgentId } from "@/core/agents/agent-id";
 import type { AgentRepository } from "@/core/agents/agent-repository.port";
 import { toCapability, type AgentSpec, type GooseAgentSpec, type LeleAgentSpec, type Runtime } from "@/core/agents/agent-spec";
+import { xCesView } from "@/core/agents/x-ces";
 import type { Capability } from "@/core/capabilities/capability";
 import type { CapabilityCatalog } from "@/core/capabilities/capability-catalog.port";
 import { capabilityAccess, LELE_AGENT_FLOOR, toolAccess, type Grants } from "@/core/capabilities/lele-access";
@@ -66,7 +67,7 @@ export class RepositoryAgentSystem implements AgentSystem {
       : { ...base, ...(await this.describeLele(spec, others)) };
   }
 
-  private async describeLele(spec: LeleAgentSpec, others: { id: string }[]): Promise<Pick<AgentDescriptor, "capabilities" | "subAgents" | "facts">> {
+  private async describeLele(spec: LeleAgentSpec, others: { id: string }[]): Promise<Pick<AgentDescriptor, "capabilities" | "subAgents" | "facts" | "voice" | "guardrails" | "callbacks">> {
     const grants = spec.capabilities as Grants;
     const facts = [{ label: "Runtime", value: "lele" }];
     if (spec.hidden) facts.push({ label: "Hidden", value: "yes" });
@@ -81,7 +82,7 @@ export class RepositoryAgentSystem implements AgentSystem {
         tools: [],
         note: `Granted "${grant}". lele isn't reachable, so its tools can't be listed.`,
       }));
-      return { capabilities: views, subAgents: [], facts };
+      return { capabilities: views, subAgents: [], facts, ...NO_CES_SETTINGS };
     }
 
     const floor = await catalog.grantFloor().catch(() => [...LELE_AGENT_FLOOR]);
@@ -92,11 +93,11 @@ export class RepositoryAgentSystem implements AgentSystem {
     // lele's subagent tool can delegate to any agent in the roster.
     const delegates = views.some((v) => v.tools.some((t) => t.tool.name === "subagent" && t.access !== "denied"));
     const subAgents: SubAgentLink[] = delegates ? others.map((a) => ({ id: a.id, via: "subagent tool" })) : [];
-    return { capabilities: views, subAgents, facts };
+    return { capabilities: views, subAgents, facts, ...NO_CES_SETTINGS };
   }
 }
 
-function describeGoose(spec: GooseAgentSpec, otherIds: string[]): Pick<AgentDescriptor, "capabilities" | "subAgents" | "facts"> {
+function describeGoose(spec: GooseAgentSpec, otherIds: string[]): Pick<AgentDescriptor, "capabilities" | "subAgents" | "facts" | "voice" | "guardrails" | "callbacks"> {
   const capabilities: CapabilityView[] = spec.capabilities.map((entry) => {
     const capability = toCapability(entry);
     const allowed = capability.args.allowed_tools;
@@ -134,8 +135,13 @@ function describeGoose(spec: GooseAgentSpec, otherIds: string[]): Pick<AgentDesc
   if (spec.retry) facts.push({ label: "Retry", value: `${spec.retry.max_retries}× on ${spec.retry.checks.length} check(s)` });
   if (spec.deps_schema) facts.push({ label: "Inputs", value: Object.keys(spec.deps_schema.properties).join(", ") });
   if (spec.output_schema) facts.push({ label: "Output", value: "structured (JSON Schema)" });
-  return { capabilities, subAgents, facts };
+  if (!spec["x-ces"]) return { capabilities, subAgents, facts, voice: [], guardrails: [], callbacks: [] };
+  const ces = xCesView(spec["x-ces"]);
+  return { ...ces, capabilities: [...capabilities, ...ces.capabilities], subAgents, facts };
 }
+
+/** lele and plain Goose agents have no voice channel, guardrails or callbacks. */
+const NO_CES_SETTINGS = { voice: [], guardrails: [], callbacks: [] };
 
 /** Sub-recipes reference recipes by name or path; try both as agent ids. */
 function candidates(name: string, file: string): string[] {

@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { AgentSystemNotFoundError } from "@/core/shared/errors";
-import type { AgentDescriptor } from "@/core/systems/agent-system";
+import { type AgentDescriptor } from "@/core/systems/agent-system";
 import { agentSystem } from "@/server/container";
 
 type Props = { params: Promise<{ system: string }> };
@@ -36,8 +36,8 @@ export default async function SystemPage({ params }: Props) {
   const ids = new Set(descriptors.map((descriptor) => descriptor.id));
   const graphAgents: GraphAgent[] = descriptors.map((descriptor) => ({
     id: descriptor.id,
-    name: descriptor.name,
-    capabilityCount: descriptor.capabilities.length,
+    descriptor,
+    systemLabel: info.label,
   }));
   const graphEdges: GraphEdge[] = descriptors.flatMap((descriptor) =>
     descriptor.subAgents

@@ -30,6 +30,7 @@ import type { AgentSystemInfo } from "@/core/systems/agent-system";
 import type { AgentSystem } from "@/core/systems/agent-system.port";
 import type { Project, SystemSource } from "@/core/projects/project";
 import type { ProjectRepository, SettingsStore } from "@/core/projects/project-repository.port";
+import type { ProjectExportReader } from "@/core/projects/project-export.port";
 import { AgentSystemNotFoundError } from "@/core/shared/errors";
 import type { SqliteStores } from "@/adapters/sqlite";
 import { openSqlite } from "@/adapters/sqlite/sqlite-db";
@@ -49,6 +50,10 @@ import { SqliteSettingsStore } from "@/adapters/sqlite/sqlite-settings-store";
  *                 lele:<projectDir>  a lele project's agents (.lele/agents, global and bundled layers); editable only for LELE_PROJECT_DIR
  *                 fs:<dir>           a folder of builder agent specs (read-only)
  *                 sqlite:<file>      a builder SQLite store (read-only)
+ *                 ces:<dir|zip>      an app exported from Google CX Agent Studio (read-only)
+ *                 deepgen:<pg-url>   DeepGen's agents in its LiteLLM's Postgres (read-only); password from DEEPGEN_DB_PASSWORD,
+ *                                    capabilities from its gates through LiteLLM's MCP gateway (DEEPGEN_LITELLM_URL,
+ *                                    DEEPGEN_LITELLM_KEY), else from the checkout in DEEPGEN_DIR
  *               Adding a kind (another platform's database, a Goose recipe folder...): write ONE adapter implementing
  *               core/systems/agent-system.port.ts (or a RepositoryAgentSystem over its AgentRepository), add a colocated test
  *               calling agentSystemContract(...), then one case in buildAgentSystems() below. Nothing else changes.
@@ -197,8 +202,8 @@ export async function agentSystem(id: string): Promise<AgentSystem> {
   return found;
 }
 
-const SYSTEM_KIND_NAMES = ["builder", "lele", "fs", "sqlite"];
-const SYSTEM_KINDS = "builder, lele:<dir>, fs:<dir>, sqlite:<file>";
+const SYSTEM_KIND_NAMES = ["builder", "lele", "fs", "sqlite", "ces", "deepgen"];
+const SYSTEM_KINDS = "builder, lele:<dir>, fs:<dir>, sqlite:<file>, ces:<dir|zip>, deepgen:<postgres-url>";
 
 async function buildAgentSystems(): Promise<AgentSystem[]> {
   const taken = new Set<string>();
@@ -283,6 +288,33 @@ export async function systemFromSource(source: SystemSource, taken: Set<string>)
       };
       return new RepositoryAgentSystem(info, stores.agents, exporterFor, () => capabilityCatalog());
     }
+    case "ces": {
+      const { CesAgentSystem } = await import("@/adapters/ces/ces-agent-system");
+      return new CesAgentSystem({ id: uniqueId("ces", taken), location, label: source.label });
+    }
+    case "deepgen": {
+      // The password stays out of the saved location: from the process env, else the environment store.
+      const password =
+        process.env.DEEPGEN_DB_PASSWORD ??
+        (await environmentStore()
+          .then((store) => store.resolve("development", ["DEEPGEN_DB_PASSWORD"]))
+          .then(({ values }) => values.DEEPGEN_DB_PASSWORD)
+          .catch(() => undefined));
+      const url = new URL(location);
+      if (password && !url.password) url.password = password;
+      const { DeepgenAgentSystem } = await import("@/adapters/deepgen/deepgen-agent-system");
+      // deepgen's capabilities are defined in its gates and served there (capability://<slug>): read live through
+      // LiteLLM's MCP gateway when DEEPGEN_LITELLM_URL is set (its key a secret, like the password), else from a
+      // checkout (DEEPGEN_DIR), without the gates' tool schemas.
+      const gatewayKey =
+        process.env.DEEPGEN_LITELLM_KEY ??
+        (await environmentStore()
+          .then((store) => store.resolve("development", ["DEEPGEN_LITELLM_KEY"]))
+          .then(({ values }) => values.DEEPGEN_LITELLM_KEY)
+          .catch(() => undefined));
+      const gateway = process.env.DEEPGEN_LITELLM_URL && gatewayKey ? { baseUrl: process.env.DEEPGEN_LITELLM_URL, apiKey: gatewayKey } : undefined;
+      return new DeepgenAgentSystem({ id: uniqueId("deepgen", taken), url: url.toString(), label: source.label, gateway, checkout: process.env.DEEPGEN_DIR });
+    }
     case "litellm": {
       // The key is a secret: from the process env, else the environment store (Environment page / ENV_SOURCE).
       const apiKey =
@@ -340,6 +372,18 @@ export async function projectAgentRepository(projectId: string): Promise<AgentRe
 
 export async function projectAgentService(projectId: string): Promise<AgentService> {
   return new AgentService(await projectAgentRepository(projectId), agentEvents());
+}
+
+/** Reads another platform's project export by kind ("ces": Google CX Agent Studio). */
+export async function projectExportReader(kind: string): Promise<ProjectExportReader> {
+  switch (kind) {
+    case "ces": {
+      const { CesProjectReader } = await import("@/adapters/ces/ces-project-reader");
+      return new CesProjectReader();
+    }
+    default:
+      throw new Error(`Unknown project export kind "${kind}". Valid kinds: ces.`);
+  }
 }
 
 export async function projectImportService(projectId: string): Promise<ImportService> {

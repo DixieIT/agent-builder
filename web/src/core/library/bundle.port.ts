@@ -14,7 +14,8 @@ import type { LibraryItem } from "./library";
  * a lele `.lele/agents` folder, or a folder of Goose recipes).
  */
 export interface BundleContent {
-  agents: { id: string; spec: AgentSpec }[];
+  /** `warnings`: what a conversion from another platform couldn't carry over. */
+  agents: { id: string; spec: AgentSpec; warnings?: string[] }[];
   items: LibraryItem[];
   /**
    * Agents found in a harness's own format (lele AGENTS.md, Goose recipe). The codec doesn't parse them:

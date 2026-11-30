@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
 import { LiveIndicator } from "@/components/agents/live-indicator";
@@ -16,10 +17,14 @@ async function listProjects(): Promise<{ projects: SidebarProject[]; problem?: s
   }
 }
 
-export async function AppShell({ children }: { children: React.ReactNode }) {
-  await connection(); // the project list is read live
+/** The project list is read live, so it streams in its own Suspense boundary instead of blocking the shell. */
+async function LiveProjectSidebar() {
+  await connection();
   const { projects, problem } = await listProjects();
+  return <ProjectSidebar projects={projects} problem={problem} />;
+}
 
+export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-full flex-1 flex-col">
       <header className="sticky top-0 z-20 border-b bg-background/80 backdrop-blur">
@@ -28,7 +33,10 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
             <Logo className="size-7" />
             <span className="font-heading text-lg font-semibold">Agent Builder</span>
           </Link>
-          <NavLinks />
+          {/* usePathname is request data: stream it rather than block the shell */}
+          <Suspense fallback={<nav className="ml-4 hidden sm:flex" />}>
+            <NavLinks />
+          </Suspense>
           <div className="ml-auto flex items-center gap-3">
             <LiveIndicator />
             <ThemeToggle />
@@ -36,7 +44,9 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
       <div className="flex flex-1">
-        <ProjectSidebar projects={projects} problem={problem} />
+        <Suspense fallback={<aside aria-label="Projects" className="sticky top-14 h-[calc(100svh-3.5rem)] w-14 shrink-0 border-r md:w-60" />}>
+          <LiveProjectSidebar />
+        </Suspense>
         <div className="mx-auto flex w-full min-w-0 max-w-7xl flex-1 flex-col px-4 py-8 sm:px-6">{children}</div>
       </div>
     </div>
